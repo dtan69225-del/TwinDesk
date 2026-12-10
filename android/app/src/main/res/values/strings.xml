@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">TwinDesk</string>
+    <string name="accessibility_description">Nhận thao tác chuột từ máy tính trong mạng nội bộ và mô phỏng chạm/kéo.</string>
+</resources>
