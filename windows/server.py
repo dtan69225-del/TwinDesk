@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import socket
+import threading
 import sys
 import traceback
 from datetime import datetime
@@ -38,6 +39,22 @@ def log(message):
     print(line, flush=True)
     if not written:
         print("Khong the ghi file log vao cac thu muc thu.", flush=True)
+
+
+def discovery_responder():
+    try:
+        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        udp.bind(("0.0.0.0", 37020))
+        log("UDP discovery dang lang nghe tai cong 37020.")
+        while True:
+            data, addr = udp.recvfrom(512)
+            if data.strip() == b"TWIN_DESK_DISCOVER_V1":
+                udp.sendto(f"TWIN_DESK_HERE_V1|{PORT}".encode("utf-8"), addr)
+                log(f"Da tra loi tim kiem TwinDesk cho {addr[0]}.")
+    except Exception:
+        log("LOI UDP discovery:")
+        log(traceback.format_exc())
 
 
 def lan_ip():
@@ -106,6 +123,7 @@ async def main():
     log("TwinDesk Windows Server dang khoi dong")
     log(f"IP may tinh: {lan_ip()} | Port: {PORT}")
     log("Dang mo cong va cho dien thoai ket noi...")
+    threading.Thread(target=discovery_responder, daemon=True).start()
 
     async with serve(handler, HOST, PORT, ping_interval=20, ping_timeout=20):
         log("SERVER READY - WebSocket dang lang nghe tai 0.0.0.0:8765")
