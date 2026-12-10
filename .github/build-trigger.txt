@@ -1,0 +1,1 @@
+Build trigger: rerun the TwinDesk prototype workflow after updating Android SDK setup.
