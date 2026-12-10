@@ -1,10 +1,23 @@
-import asyncio, json, socket
+import asyncio, json, socket, os, sys, traceback
+from datetime import datetime
 from websockets.server import serve
 from pynput import mouse
 
 HOST, PORT = "0.0.0.0", 8765
 clients = set()
 loop = None
+
+BASE_DIR = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+LOG_PATH = os.path.join(BASE_DIR, "TwinDesk-server.log")
+
+def log(message):
+    line = f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {message}"
+    try:
+        with open(LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(line + "\\n")
+    except Exception:
+        pass
+    print(line, flush=True)
 
 def lan_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -24,40 +37,50 @@ async def broadcast(payload):
 
 def on_move(x, y):
     if x >= screen_width - 12:
-        asyncio.run_coroutine_threadsafe(broadcast({"type":"move", "x":int(x), "y":int(y)}), loop)
+        asyncio.run_coroutine_threadsafe(broadcast({"type": "move", "x": int(x), "y": int(y)}), loop)
 
 def on_click(x, y, button, pressed):
     if x >= screen_width - 24:
-        asyncio.run_coroutine_threadsafe(broadcast({"type":"click", "pressed":bool(pressed), "button":str(button)}), loop)
+        asyncio.run_coroutine_threadsafe(broadcast({"type": "click", "pressed": bool(pressed), "button": str(button)}), loop)
 
 async def handler(ws):
     remote = getattr(ws, "remote_address", None)
-    print(f"[WS] WebSocket ket noi thanh cong tu {remote}", flush=True)
+    log(f"[WS] WebSocket ket noi thanh cong tu {remote}")
     clients.add(ws)
     try:
-        await ws.send(json.dumps({"type":"hello","message":"TwinDesk connected"}))
+        await ws.send(json.dumps({"type": "hello", "message": "TwinDesk connected"}))
         await ws.wait_closed()
     except Exception as exc:
-        print(f"[WS] Loi voi {remote}: {type(exc).__name__}: {exc}", flush=True)
+        log(f"[WS] Loi voi {remote}: {type(exc).__name__}: {exc}")
         raise
     finally:
         clients.discard(ws)
-        print(f"[WS] Da ngat ket noi: {remote}", flush=True)
+        log(f"[WS] Da ngat ket noi: {remote}")
 
 async def main():
     global loop
     loop = asyncio.get_running_loop()
-    print("TwinDesk Windows Server", flush=True)
-    print(f"IP may tinh: {lan_ip()}  |  Port: {PORT}", flush=True)
-    print("Dang cho dien thoai ket noi WebSocket...", flush=True)
-    with mouse.Listener(on_move=on_move, on_click=on_click):
-        async with serve(handler, HOST, PORT, ping_interval=20):
-            await asyncio.Future()
+    log("TwinDesk Windows Server dang khoi dong")
+    log(f"IP may tinh: {lan_ip()} | Port: {PORT}")
+    log("Dang mo cong va cho dien thoai ket noi...")
+    async with serve(handler, HOST, PORT, ping_interval=20):
+        log("SERVER READY - WebSocket dang lang nghe tai 0.0.0.0:8765")
+        await asyncio.Future()
 
 if __name__ == "__main__":
-    import tkinter as tk
-    r = tk.Tk(); screen_width = r.winfo_screenwidth(); r.destroy()
     try:
-        asyncio.run(main())
+        import tkinter as tk
+        r = tk.Tk()
+        screen_width = r.winfo_screenwidth()
+        r.destroy()
+        with mouse.Listener(on_move=on_move, on_click=on_click):
+            asyncio.run(main())
     except KeyboardInterrupt:
-        print("TwinDesk stopped.", flush=True)
+        log("TwinDesk stopped by user.")
+    except Exception:
+        log("LOI KHOI DONG / SERVER:")
+        log(traceback.format_exc())
+        try:
+            input("Nhan Enter de dong cua so...")
+        except Exception:
+            pass
