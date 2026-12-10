@@ -65,9 +65,14 @@ public class MainActivity extends Activity {
         }
 
         try {
+            // OkHttp HttpUrl accepts http/https; WebSocket upgrades automatically.
             String endpoint = address;
-            if (!endpoint.startsWith("ws://") && !endpoint.startsWith("wss://")) {
-                endpoint = "ws://" + endpoint;
+            if (endpoint.startsWith("ws://")) {
+                endpoint = "http://" + endpoint.substring(5);
+            } else if (endpoint.startsWith("wss://")) {
+                endpoint = "https://" + endpoint.substring(6);
+            } else if (!endpoint.startsWith("http://") && !endpoint.startsWith("https://")) {
+                endpoint = "http://" + endpoint;
             }
 
             HttpUrl parsed = HttpUrl.parse(endpoint);
