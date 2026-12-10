@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
 
             HttpUrl parsed = HttpUrl.parse(endpoint);
             if (parsed == null || parsed.host().isEmpty() ||
-                    !(parsed.isHttps() || parsed.isHttp())) {
+                    !(parsed.scheme().equals("http") || parsed.scheme().equals("https"))) {
                 status.setText("Địa chỉ không hợp lệ. Hãy nhập IP, ví dụ 192.168.1.23");
                 return;
             }
