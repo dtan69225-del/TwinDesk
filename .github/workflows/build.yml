@@ -40,7 +40,9 @@ jobs:
           fi
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
       - name: Accept Android SDK licenses
-        run: 'yes | "$SDKMANAGER" --licenses || true'
+        shell: bash
+        run: |
+          yes | "$SDKMANAGER" --licenses || true
       - name: Install Android SDK packages
         run: "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
