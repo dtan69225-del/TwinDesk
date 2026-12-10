@@ -30,7 +30,7 @@ def log(message):
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "a", encoding="utf-8") as f:
-                f.write(line + "\\n")
+                f.write(line + "\n")
             written = True
             break
         except Exception:
