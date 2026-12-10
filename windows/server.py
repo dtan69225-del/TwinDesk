@@ -31,20 +31,26 @@ def on_click(x, y, button, pressed):
         asyncio.run_coroutine_threadsafe(broadcast({"type":"click", "pressed":bool(pressed), "button":str(button)}), loop)
 
 async def handler(ws):
+    remote = getattr(ws, "remote_address", None)
+    print(f"[WS] WebSocket ket noi thanh cong tu {remote}", flush=True)
     clients.add(ws)
     try:
         await ws.send(json.dumps({"type":"hello","message":"TwinDesk connected"}))
         await ws.wait_closed()
+    except Exception as exc:
+        print(f"[WS] Loi voi {remote}: {type(exc).__name__}: {exc}", flush=True)
+        raise
     finally:
         clients.discard(ws)
+        print(f"[WS] Da ngat ket noi: {remote}", flush=True)
 
 async def main():
     global loop
     loop = asyncio.get_running_loop()
-    print("TwinDesk Windows Server")
-    print(f"IP máy tính: {lan_ip()}  |  Port: {PORT}")
-    print("Để điện thoại cùng Wi-Fi, sau đó nhập IP trên vào ứng dụng.")
-    with mouse.Listener(on_move=on_move, on_click=on_click) as listener:
+    print("TwinDesk Windows Server", flush=True)
+    print(f"IP may tinh: {lan_ip()}  |  Port: {PORT}", flush=True)
+    print("Dang cho dien thoai ket noi WebSocket...", flush=True)
+    with mouse.Listener(on_move=on_move, on_click=on_click):
         async with serve(handler, HOST, PORT, ping_interval=20):
             await asyncio.Future()
 
@@ -54,4 +60,4 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("TwinDesk stopped.")
+        print("TwinDesk stopped.", flush=True)
