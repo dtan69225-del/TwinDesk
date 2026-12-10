@@ -2,6 +2,8 @@ package com.twindesk.client;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.net.wifi.WifiManager;
+import java.net.*;
 import android.view.Gravity;
 import android.widget.*;
 import okhttp3.*;
@@ -38,6 +40,10 @@ public class MainActivity extends Activity {
         ip.setHint("IP máy tính, ví dụ 192.168.1.23");
         box.addView(ip);
 
+        Button discover = new Button(this);
+        discover.setText("TÌM MÁY TÍNH TỰ ĐỘNG");
+        box.addView(discover);
+
         Button connect = new Button(this);
         connect.setText("KẾT NỐI");
         box.addView(connect);
@@ -52,9 +58,60 @@ public class MainActivity extends Activity {
         box.addView(status);
 
         setContentView(box);
+        discover.setOnClickListener(v -> discoverComputer());
         connect.setOnClickListener(v -> connect());
         access.setOnClickListener(v -> startActivity(
                 new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+    }
+
+
+    private void discoverComputer() {
+        status.setText("Đang tìm máy tính trong mạng Wi-Fi...");
+        new Thread(() -> {
+            try (DatagramSocket ds = new DatagramSocket()) {
+                ds.setBroadcast(true);
+                ds.setSoTimeout(6500);
+                byte[] data = "TWIN_DESK_DISCOVER_V1".getBytes("UTF-8");
+                java.util.ArrayList<InetAddress> targets = new java.util.ArrayList<>();
+                targets.add(InetAddress.getByName("255.255.255.255"));
+                try {
+                    WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                    android.net.DhcpInfo dhcp = wm.getDhcpInfo();
+                    if (dhcp != null && dhcp.ipAddress != 0 && dhcp.netmask != 0) {
+                        int b = (dhcp.ipAddress & dhcp.netmask) | (~dhcp.netmask);
+                        InetAddress directed = InetAddress.getByAddress(new byte[] {
+                            (byte)(b & 255), (byte)((b >> 8) & 255),
+                            (byte)((b >> 16) & 255), (byte)((b >> 24) & 255)});
+                        if (!targets.contains(directed)) targets.add(directed);
+                    }
+                } catch (Exception ignored) {}
+                for (InetAddress target : targets)
+                    ds.send(new DatagramPacket(data, data.length, target, 37020));
+                byte[] buf = new byte[512];
+                DatagramPacket packet = new DatagramPacket(buf, buf.length);
+                while (true) {
+                    packet.setLength(buf.length);
+                    ds.receive(packet);
+                    String reply = new String(packet.getData(), packet.getOffset(),
+                            packet.getLength(), "UTF-8").trim();
+                    if (reply.startsWith("TWIN_DESK_HERE_V1|")) {
+                        String found = packet.getAddress().getHostAddress() + ":" +
+                                reply.substring("TWIN_DESK_HERE_V1|".length()).trim();
+                        runOnUiThread(() -> {
+                            ip.setText(found);
+                            status.setText("Đã tìm thấy: " + found + ". Đang kết nối...");
+                            connect();
+                        });
+                        return;
+                    }
+                }
+            } catch (SocketTimeoutException e) {
+                runOnUiThread(() -> status.setText(
+                    "Không tìm thấy máy tính. Kiểm tra cùng Wi-Fi và Windows Firewall."));
+            } catch (Exception e) {
+                runOnUiThread(() -> status.setText("Lỗi tìm máy tính: " + e.getMessage()));
+            }
+        }).start();
     }
 
     private void connect() {
